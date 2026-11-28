@@ -1,0 +1,48 @@
+name: Keep Streamlit App Awake
+
+on:
+  schedule:
+  
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+
+jobs:
+  wake-up:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Playwright & Chromium
+        run: |
+          pip install playwright
+          playwright install chromium
+
+      - name: Visit and Wake Up App
+        run: |
+          python - << 'EOF'
+          from playwright.sync_api import sync_playwright
+
+          URL = "https://stochastiqv1.streamlit.app"
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              print(f"Visiting {URL}...")
+              page.goto(URL, wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(8000)
+
+              wake_button = page.get_by_role("button", name="Yes, get this app back up!")
+              if wake_button.is_visible():
+                  print("App is sleeping. Clicking wake-up button...")
+                  wake_button.click()
+                  page.wait_for_timeout(35000)
+                  print("App woken up successfully.")
+              else:
+                  print("App is already awake! Keeping WebSocket active...")
+                  page.wait_for_timeout(10000)
+
+              browser.close()
+          EOF
