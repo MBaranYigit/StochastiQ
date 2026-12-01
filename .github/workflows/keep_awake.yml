@@ -2,8 +2,7 @@ name: Keep Streamlit App Awake
 
 on:
   schedule:
-  
-    - cron: '0 */12 * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 jobs:
@@ -32,17 +31,17 @@ jobs:
               page = browser.new_page()
               print(f"Visiting {URL}...")
               page.goto(URL, wait_until="domcontentloaded", timeout=60000)
-              page.wait_for_timeout(8000)
+              page.wait_for_timeout(15000)
 
-              wake_button = page.get_by_role("button", name="Yes, get this app back up!")
-              if wake_button.is_visible():
+              wake_button = page.locator("button:has-text('get this app back up')")
+              if wake_button.count() > 0 and wake_button.first.is_visible():
                   print("App is sleeping. Clicking wake-up button...")
-                  wake_button.click()
-                  page.wait_for_timeout(35000)
+                  wake_button.first.click()
+                  page.wait_for_timeout(45000)
                   print("App woken up successfully.")
               else:
                   print("App is already awake! Keeping WebSocket active...")
-                  page.wait_for_timeout(10000)
+                  page.wait_for_timeout(15000)
 
               browser.close()
           EOF
