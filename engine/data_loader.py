@@ -2,6 +2,58 @@ import yfinance as yf
 import numpy as np
 import pandas as pd
 
+def _normalize_return_dates(series: pd.Series) -> pd.Series:
+    """Normalize index timestamps to timezone-naive calendar dates for clean market alignment."""
+    normalized = series.copy()
+    idx = pd.to_datetime(normalized.index)
+    if idx.tz is not None:
+        idx = idx.tz_localize(None)
+    normalized.index = idx.normalize()
+    return normalized[~normalized.index.duplicated(keep="last")]
+
+
+def _compute_capm_beta(
+    stock_simple_returns: pd.Series,
+    clean_ticker: str,
+    period: str = "2y",
+) -> tuple[float, str, bool]:
+    """Compute 2-year CAPM Beta vs. ^GSPC (or XU100.IS for .IS tickers), falling back to 1.0."""
+    benchmark_ticker = "XU100.IS" if clean_ticker.endswith(".IS") else "^GSPC"
+    if clean_ticker == benchmark_ticker:
+        return (1.0, benchmark_ticker, False)
+
+    try:
+        bench_df = yf.Ticker(benchmark_ticker).history(period=period)
+        if bench_df.empty or len(bench_df) < 30:
+            return (1.0, benchmark_ticker, True)
+
+        bench_prices = bench_df["Close"].squeeze().dropna()
+        bench_prices = bench_prices[bench_prices > 0]
+        if len(bench_prices) < 30:
+            return (1.0, benchmark_ticker, True)
+
+        bench_returns = bench_prices.pct_change().replace([np.inf, -np.inf], np.nan).dropna()
+
+        s_stock = _normalize_return_dates(stock_simple_returns)
+        s_bench = _normalize_return_dates(bench_returns)
+        aligned = pd.concat([s_stock, s_bench], axis=1, join="inner").dropna()
+        if len(aligned) < 30:
+            return (1.0, benchmark_ticker, True)
+
+        cov_matrix = np.cov(aligned.iloc[:, 0].values, aligned.iloc[:, 1].values, ddof=1)
+        market_var = float(cov_matrix[1, 1])
+        if not np.isfinite(market_var) or market_var <= 0:
+            return (1.0, benchmark_ticker, True)
+
+        beta = float(cov_matrix[0, 1] / market_var)
+        if not np.isfinite(beta):
+            return (1.0, benchmark_ticker, True)
+
+        return (beta, benchmark_ticker, False)
+    except Exception:
+        return (1.0, benchmark_ticker, True)
+
+
 def fetch_equity_data(ticker: str, period: str = "2y", vol_model: str = "standard") -> dict:
     clean_ticker = ticker.strip().upper()
     stock = yf.Ticker(clean_ticker)
@@ -50,6 +102,9 @@ def fetch_equity_data(ticker: str, period: str = "2y", vol_model: str = "standar
     annualized_drift = float((daily_log_mean * 252) + 0.5 * (vol_standard ** 2))
 
     currency = "₺" if clean_ticker.endswith(".IS") else "$"
+    beta, benchmark_ticker, beta_is_fallback = _compute_capm_beta(
+        simple_returns, clean_ticker, period=period
+    )
 
     return {
         "ticker": clean_ticker,
@@ -62,7 +117,10 @@ def fetch_equity_data(ticker: str, period: str = "2y", vol_model: str = "standar
         "annualized_volatility": annualized_volatility,
         "vol_standard": vol_standard,
         "vol_ewma": vol_ewma,
-        "vol_model": vol_model.lower()
+        "vol_model": vol_model.lower(),
+        "beta": beta,
+        "benchmark_ticker": benchmark_ticker,
+        "beta_is_fallback": beta_is_fallback,
     }
 
 # --- FOR TESTING ONLY (runs when this file is executed directly) ---

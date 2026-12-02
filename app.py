@@ -9,13 +9,51 @@ from engine.data_loader import fetch_equity_data
 from engine.monte_carlo import run_gbm_simulation
 from engine.risk_metrics import compute_risk_metrics
 from engine.llm_analyst import generate_risk_memo
+from engine.stress_scenarios import (
+    AI_BUBBLE_SEVERITY_LEVELS,
+    STRESS_SCENARIOS,
+    apply_stress_scenario,
+)
 
 # 1. Page Configuration
 st.set_page_config(
     page_title="StochastiQ | Quantitative Risk Engine",
     page_icon="📈",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
+)
+
+st.markdown(
+    """
+    <style>
+    @media (max-width: 1100px) {
+        [data-testid="stHorizontalBlock"] {
+            flex-wrap: wrap !important;
+            gap: 0.75rem !important;
+        }
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            flex: 1 1 260px !important;
+            min-width: 240px !important;
+        }
+        [data-testid="stHorizontalBlock"]:has(.js-plotly-plot) > [data-testid="stColumn"] {
+            flex: 1 1 100% !important;
+            min-width: 100% !important;
+        }
+        [data-testid="stHorizontalBlock"] > [data-testid="stColumn"]:not(:has([data-testid="stElementContainer"])) {
+            display: none !important;
+        }
+    }
+    @media (max-width: 640px) {
+        [data-testid="stMetricValue"] {
+            font-size: 1.55rem !important;
+        }
+    }
+    [data-testid="stPlotlyChart"] [data-testid="stElementToolbar"] {
+        display: none !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 # 2. Initialize Lightweight Session State
@@ -36,15 +74,23 @@ def compute_bundle(
     ticker_input: str,
     sim_days: int,
     num_simulations: int,
-    stress_mode: bool,
-    vol_model: str = "standard"
+    stress_scenario: str = "none",
+    vol_model: str = "standard",
+    stress_severity: str | None = None,
 ) -> dict:
     """Fetch data, simulate, and return ONLY lightweight results (cached, no big matrices)."""
     with get_locks()["sim"]:
         data = fetch_equity_data(ticker_input, period="2y", vol_model=vol_model)
 
-        effective_drift = data["annualized_drift"] - 0.15 if stress_mode else data["annualized_drift"]
-        effective_vol = data["annualized_volatility"] * 1.50 if stress_mode else data["annualized_volatility"]
+        stress_info = apply_stress_scenario(
+            base_drift=data["annualized_drift"],
+            base_vol=data["annualized_volatility"],
+            beta=data["beta"],
+            scenario_key=stress_scenario,
+            severity=stress_severity,
+        )
+        effective_drift = stress_info["effective_drift"]
+        effective_vol = stress_info["effective_vol"]
 
         sim_raw = run_gbm_simulation(
             current_price=data["current_price"],
@@ -85,6 +131,9 @@ def compute_bundle(
             "vol_standard": data["vol_standard"],
             "vol_ewma": data["vol_ewma"],
             "vol_model": data["vol_model"],
+            "beta": data["beta"],
+            "benchmark_ticker": data["benchmark_ticker"],
+            "beta_is_fallback": data["beta_is_fallback"],
             "effective_drift": effective_drift,
             "effective_vol": effective_vol,
             "bands": bands,
@@ -93,10 +142,20 @@ def compute_bundle(
             "risk_results": risk_results,
             "sim_days": sim_days,
             "num_simulations": num_simulations,
-            "stress_mode": stress_mode
+            "stress_scenario": stress_scenario,
+            "stress_severity": stress_severity,
+            "stress_info": stress_info,
+            "stress_mode": stress_info["is_stress"],
         }
 # 3. Memory-Safe Plotly Chart Builders (Uses pre-aggregated arrays only)
-# 3. Memory-Safe Plotly Chart Builders (Uses pre-aggregated arrays only)
+PLOTLY_CONFIG = {
+    "responsive": True,
+    "displayModeBar": False,
+    "displaylogo": False,
+    "scrollZoom": False,
+}
+
+
 def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: int) -> go.Figure:
     days_axis = bands["days_axis"]
 
@@ -106,12 +165,14 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p95"],
         mode="lines", line=dict(width=0),
+        legendgroup="outer_band",
         showlegend=False, hoverinfo="skip"
     ))
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p5"],
         mode="lines", line=dict(width=0),
         fill="tonexty", fillcolor="rgba(56, 189, 248, 0.14)",
+        legendgroup="outer_band",
         name="5% – 95% Confidence Band"
     ))
 
@@ -119,12 +180,14 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p75"],
         mode="lines", line=dict(width=0),
+        legendgroup="iqr_band",
         showlegend=False, hoverinfo="skip"
     ))
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p25"],
         mode="lines", line=dict(width=0),
         fill="tonexty", fillcolor="rgba(56, 189, 248, 0.30)",
+        legendgroup="iqr_band",
         name="25% – 75% Interquartile Range"
     ))
 
@@ -143,12 +206,14 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     ))
 
     fig.update_layout(
+        autosize=True,
         title=dict(
             text=f"{ticker} — Monte Carlo GBM Price Cone ({num_simulations:,} Paths)",
-            y=0.96, x=0.0
+            y=0.96, x=0.0,
+            font=dict(size=15),
         ),
-        xaxis_title="Trading Days Forward",
-        yaxis_title=f"Projected Price ({currency})",
+        xaxis=dict(title="Trading Days Forward", automargin=True),
+        yaxis=dict(title=f"Projected Price ({currency})", automargin=True),
         template="plotly_dark",
         hovermode="x unified",
         height=460,
@@ -156,12 +221,14 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
         legend=dict(
             orientation="h",
             yanchor="top",
-            y=-0.20,
+            y=-0.22,
             xanchor="center",
             x=0.5,
-            font=dict(size=11)
+            font=dict(size=11),
+            itemclick="toggle",
+            itemdoubleclick="toggleothers",
         ),
-        margin=dict(l=20, r=20, t=55, b=85)
+        margin=dict(l=16, r=16, t=58, b=95),
     )
     return fig
 
@@ -202,24 +269,29 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
     ))
 
     fig.update_layout(
+        autosize=True,
+        hovermode="x unified",
         title=dict(
             text="Terminal Price Distribution at Horizon",
-            y=0.96, x=0.0
+            y=0.96, x=0.0,
+            font=dict(size=15),
         ),
-        xaxis_title=f"Terminal Price ({currency})",
-        yaxis_title="Simulation Frequency",
+        xaxis=dict(title=f"Terminal Price ({currency})", automargin=True),
+        yaxis=dict(title="Simulation Frequency", automargin=True),
         template="plotly_dark",
         height=460,
         bargap=0.05,
         legend=dict(
             orientation="h",
             yanchor="top",
-            y=-0.20,
+            y=-0.22,
             xanchor="center",
             x=0.5,
-            font=dict(size=11)
+            font=dict(size=11),
+            itemclick="toggle",
+            itemdoubleclick="toggleothers",
         ),
-        margin=dict(l=20, r=20, t=55, b=85)
+        margin=dict(l=16, r=16, t=58, b=95),
     )
     return fig
 
@@ -259,7 +331,8 @@ def render_ai_report_section(bundle: dict):
                         sim_results=bundle["sim_summary"],
                         risk_results=bundle["risk_results"],
                         sim_days=bundle["sim_days"],
-                        stress_mode=bundle["stress_mode"]
+                        stress_mode=bundle["stress_mode"],
+                        stress_info=bundle.get("stress_info"),
                     )
             finally:
                 ai_lock.release()
@@ -273,8 +346,8 @@ def render_ai_report_section(bundle: dict):
 
 # 5. Sidebar Controls & Macro Stress Test Module
 with st.sidebar:
-    st.title("⚡ StochastiQ")
-    st.caption("Ito-Adjusted GBM & Tail-Risk Engine")
+    st.title("🔷 StochastiQ")
+    st.caption("Equity Risk & Simulation Engine")
     st.divider()
 
     ticker_input = st.text_input(
@@ -307,21 +380,50 @@ with st.sidebar:
     vol_model_key = "ewma" if "EWMA" in vol_model_choice else "standard"
 
     st.divider()
-    st.subheader("⚠️ Macro Stress Test")
-    stress_mode = st.toggle(
-        "Apply Crisis Regime Shock",
-        value=False,
-        help="Simulates a market crash regime: Volatility is amplified by 1.5x (+50%) and Annualized Drift is shocked by -15%."
+    st.subheader("📉 Market Crash Stress Tests")
+    stress_scenario = st.selectbox(
+        "Stress Scenario",
+        options=list(STRESS_SCENARIOS.keys()),
+        format_func=lambda k: STRESS_SCENARIOS[k]["label"],
+        index=0,
+        help=(
+            "Tests how the stock reacts under historical market crashes or a hypothetical AI downturn, "
+            "scaled by the stock's sensitivity (CAPM Beta) to the market."
+        ),
     )
+    if STRESS_SCENARIOS[stress_scenario].get("has_severity"):
+        stress_severity = st.select_slider(
+            "AI Bubble Severity",
+            options=list(AI_BUBBLE_SEVERITY_LEVELS.keys()),
+            value="moderate",
+            format_func=lambda k: AI_BUBBLE_SEVERITY_LEVELS[k]["label"],
+            help="Choose how severe your predicted 2027–2028 AI sell-off would be.",
+        )
+        st.caption(AI_BUBBLE_SEVERITY_LEVELS[stress_severity]["description"])
+    else:
+        stress_severity = None
+        if stress_scenario != "none":
+            st.caption(STRESS_SCENARIOS[stress_scenario]["description"])
+
+    selected_meta = STRESS_SCENARIOS[stress_scenario]
+    if selected_meta.get("learn_more_url"):
+        with st.expander("📖 For the curious", expanded=False):
+            if selected_meta.get("learn_more_blurb"):
+                st.caption(selected_meta["learn_more_blurb"])
+            st.link_button(
+                selected_meta.get("learn_more_label", "Read Historical Essay ↗"),
+                url=selected_meta["learn_more_url"],
+                use_container_width=True,
+            )
 
     run_btn = st.button("🚀 Run Quantitative Engine", type="primary", use_container_width=True)
 
 
 # 6. Main Header
-st.title("📊 StochastiQ: Stochastic Scenario & Tail-Risk Analytics")
+st.title("📊 StochastiQ — Equity Risk & Simulation Engine")
 st.markdown(
-    "Institutional-grade equity risk engine powered by **Ito-adjusted Geometric Brownian Motion**, "
-    "unbiased sample tail-risk metrics (**ddof=1**), and **Gemini AI** executive reporting."
+    "Interactive equity risk & simulation engine combining **vectorized Monte Carlo modeling**, "
+    "**historical & AI crash stress testing**, and **Gemini AI** executive briefs."
 )
 
 # 7. Execution Pipeline (Pre-computes chart vectors and frees heavy matrices from RAM)
@@ -330,7 +432,12 @@ if run_btn:
     with st.spinner(f"Calibrating stochastic parameters and simulating {num_simulations:,} paths for {ticker_input.strip().upper()}..."):
         try:
             st.session_state.sim_data = compute_bundle(
-                ticker_input.strip().upper(), sim_days, num_simulations, stress_mode, vol_model_key
+                ticker_input.strip().upper(),
+                sim_days,
+                num_simulations,
+                stress_scenario,
+                vol_model_key,
+                stress_severity,
             )
             st.session_state.analysis_done = True
             st.session_state.ai_memo = None
@@ -356,52 +463,67 @@ if st.session_state.analysis_done and st.session_state.sim_data:
         )
 
     if bundle["stress_mode"]:
+        s_info = bundle.get("stress_info") or {}
+        bench = bundle.get("benchmark_ticker", "^GSPC")
+        eff_beta = s_info.get("effective_beta", bundle.get("beta", 1.0))
+        raw_beta = s_info.get("raw_beta", eff_beta)
+        beta_notes = []
+        if bundle.get("beta_is_fallback"):
+            beta_notes.append("fallback")
+        if s_info.get("beta_was_clamped"):
+            beta_notes.append(f"raw {raw_beta:.2f} capped")
+        beta_detail = f" ({', '.join(beta_notes)})" if beta_notes else ""
+
+        hypothetical_tag = " (Hypothetical Forecast)" if s_info.get("is_hypothetical") else ""
+
         st.warning(
-            f"**STRESS TEST REGIME ACTIVE:** Annualized Volatility shocked from "
-            f"**{bundle['base_vol']*100:.1f}%** to **{bundle['effective_vol']*100:.1f}%** | "
-            f"Annualized Drift adjusted from **{bundle['base_drift']*100:.1f}%** to **{bundle['effective_drift']*100:.1f}%**."
+            f"**STRESS SCENARIO ACTIVE — {s_info.get('label', 'Crisis Regime')}{hypothetical_tag}:** "
+            f"Market Sensitivity (β vs. {bench}): **{eff_beta:.2f}**{beta_detail} | "
+            f"Annualized Volatility: **{bundle['base_vol']*100:.1f}% → {bundle['effective_vol']*100:.1f}%** | "
+            f"Annualized Drift: **{bundle['base_drift']*100:.1f}% → {bundle['effective_drift']*100:.1f}%**"
         )
 
-    # --- Section A: Top KPI Cards ---
+    # --- Section A: Top KPI Cards (3+2 Responsive Layout) ---
     st.subheader(f"📌 Key Quantitative Metrics — {bundle['ticker']}")
-    col1, col2, col3, col4, col5 = st.columns(5)
 
     expected_return_pct = ((sim["median_target"] - spot) / spot) * 100
-
-    col1.metric(
-        label="Current Spot Price",
-        value=f"{spot:.2f} {cur}",
-        delta=f"Drift: {bundle['effective_drift']*100:.1f}% / yr"
-    )
-    col2.metric(
-        label=f"Median Target ({bundle['sim_days']}d)",
-        value=f"{sim['median_target']:.2f} {cur}",
-        delta=f"{expected_return_pct:+.1f}% vs Spot"
-    )
-
     is_ewma = bundle.get("vol_model") == "ewma"
     if bundle["stress_mode"]:
-        vol_badge = "Stress Shock (1.5x EWMA)" if is_ewma else "Stress Shock (1.5x)"
+        short_label = (bundle.get("stress_info") or {}).get("short_label", "Crisis Stress")
+        vol_badge = f"{short_label} (EWMA)" if is_ewma else short_label
     else:
         vol_badge = "EWMA (λ=0.94)" if is_ewma else "Historical (2Y)"
 
-    col3.metric(
+    row1 = st.columns(3)
+    row1[0].metric(
+        label="Current Spot Price",
+        value=f"{spot:.2f} {cur}",
+        delta=f"Drift: {bundle['effective_drift']*100:.1f}% / yr",
+    )
+    row1[1].metric(
+        label=f"Median Target ({bundle['sim_days']}d)",
+        value=f"{sim['median_target']:.2f} {cur}",
+        delta=f"{expected_return_pct:+.1f}% vs Spot",
+    )
+    row1[2].metric(
         label="Annualized Volatility (σ)",
         value=f"{bundle['effective_vol']*100:.2f}%",
         delta=vol_badge,
-        delta_color="inverse" if bundle["stress_mode"] else "off"
+        delta_color="inverse" if bundle["stress_mode"] else "off",
     )
-    col4.metric(
+
+    row2 = st.columns([1, 2, 2, 1])
+    row2[1].metric(
         label="95% Daily CVaR (Tail Loss)",
         value=f"-{risk['cvar_95']*100:.2f}%",
         delta=f"95% Hist VaR: -{risk['var_hist_95']*100:.2f}%",
-        delta_color="inverse"
+        delta_color="inverse",
     )
-    col5.metric(
+    row2[2].metric(
         label="Max Historical Drawdown",
         value=f"{risk['max_drawdown']*100:.2f}%",
         delta="2-Year Peak-to-Trough",
-        delta_color="inverse"
+        delta_color="inverse",
     )
 
     st.divider()
@@ -412,11 +534,11 @@ if st.session_state.analysis_done and st.session_state.sim_data:
 
     with chart_col1:
         fan_fig = build_fan_chart(bundle["bands"], bundle["ticker"], cur, bundle["num_simulations"])
-        st.plotly_chart(fan_fig, use_container_width=True)
+        st.plotly_chart(fan_fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     with chart_col2:
         hist_fig = build_terminal_histogram(bundle["hist_data"], sim, spot, cur)
-        st.plotly_chart(hist_fig, use_container_width=True)
+        st.plotly_chart(hist_fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     # --- Section C: Scenario & Tail-Risk Breakdown Tables ---
     tab1, tab2 = st.tabs(["🎯 Monte Carlo Price Percentiles", "🛡️ Daily Tail-Risk Matrix (VaR & CVaR)"])
