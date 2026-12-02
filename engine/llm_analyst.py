@@ -94,6 +94,23 @@ def _call_gemini(model: str, key: str, prompt: str, ctx, timeout: int = PER_CALL
     return text
 
 
+def _format_stress_note(stress_mode: bool, stress_info: dict | None = None) -> str:
+    """Build a plain-English stress scenario note without hardcoded multiplier assumptions."""
+    if stress_info and stress_info.get("is_stress"):
+        scenario_type = (
+            "hypothetical forecast scenario"
+            if stress_info.get("is_hypothetical")
+            else "historical stress scenario"
+        )
+        return (
+            f" (with the {stress_info['label']} {scenario_type} applied "
+            f"using a market sensitivity Beta of {stress_info.get('effective_beta', 1.0):.2f})"
+        )
+    if stress_mode:
+        return " (with a macro stress scenario applied)"
+    return ""
+
+
 def _build_deterministic_quant_report(
     ticker: str,
     data: dict,
@@ -101,7 +118,8 @@ def _build_deterministic_quant_report(
     risk_results: dict,
     sim_days: int,
     stress_mode: bool = False,
-    fallback_reason: str = "High Server Demand"
+    fallback_reason: str = "High Server Demand",
+    stress_info: dict | None = None,
 ) -> str:
     """
     Dynamic Rule-Based Quant Reporting Engine (Zero-Downtime Fallback) — Draft 1 Style.
@@ -125,7 +143,7 @@ def _build_deterministic_quant_report(
     cvar95 = risk_results["cvar_95"] * 100
     mdd = risk_results["max_drawdown"] * 100
 
-    stress_note = " (with the macro stress adjustment applied: volatility ×1.5 and reduced drift)" if stress_mode else ""
+    stress_note = _format_stress_note(stress_mode, stress_info)
 
     if prob_above >= 55:
         momentum_comment = (
@@ -172,7 +190,8 @@ def generate_risk_memo(
     sim_results: dict,
     risk_results: dict,
     sim_days: int,
-    stress_mode: bool = False
+    stress_mode: bool = False,
+    stress_info: dict | None = None,
 ) -> str:
     load_dotenv(override=True)
     api_key = os.getenv("GEMINI_API_KEY")
@@ -180,7 +199,8 @@ def generate_risk_memo(
     if not api_key:
         return _build_deterministic_quant_report(
             ticker, data, sim_results, risk_results, sim_days, stress_mode,
-            fallback_reason="Missing GEMINI_API_KEY in .env"
+            fallback_reason="Missing GEMINI_API_KEY in .env",
+            stress_info=stress_info,
         )
 
     clean_key = api_key.strip()
@@ -194,10 +214,7 @@ def generate_risk_memo(
     prob_above = 0.5 * (1.0 + math.erf(d2 / math.sqrt(2.0))) * 100.0
     paths_out_of_10 = round(prob_above / 10.0)
 
-    stress_context = (
-        " (noting that the macro stress adjustment—volatility ×1.5 and reduced drift—is active)"
-        if stress_mode else ""
-    )
+    stress_context = _format_stress_note(stress_mode, stress_info)
 
     prompt_text = (
         f"Write a clear, easy-to-understand analytical summary in English for {ticker}. "
@@ -264,5 +281,6 @@ def generate_risk_memo(
         risk_results,
         sim_days,
         stress_mode,
-        fallback_reason=diag_str
+        fallback_reason=diag_str,
+        stress_info=stress_info,
     )
