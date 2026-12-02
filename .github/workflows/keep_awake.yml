@@ -2,7 +2,8 @@ name: Keep Streamlit App Awake
 
 on:
   schedule:
-    - cron: '23 */6 * * *'
+    
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 jobs:
@@ -22,26 +23,81 @@ jobs:
       - name: Visit and Wake Up App
         run: |
           python - << 'EOF'
+          import sys
+          import time
           from playwright.sync_api import sync_playwright
 
           URL = "https://stochastiqv1.streamlit.app"
 
+          def is_app_loaded(page) -> bool:
+              # Streamlit Cloud uygulamayı genelde iframe içinde render eder
+              iframe = page.frame_locator("iframe[title='streamlitApp']")
+              try:
+                  if iframe.locator("[data-testid='stAppViewContainer'], [data-testid='stApp']").first.is_visible(timeout=2000):
+                      return True
+              except Exception:
+                  pass
+              # Direkt render edilen durumlar için fallback
+              try:
+                  if page.locator("[data-testid='stAppViewContainer'], [data-testid='stApp']").first.is_visible(timeout=1000):
+                      return True
+              except Exception:
+                  pass
+              return False
+
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
-              page = browser.new_page()
-              print(f"Visiting {URL}...")
-              page.goto(URL, wait_until="domcontentloaded", timeout=60000)
-              page.wait_for_timeout(15000)
+              context = browser.new_context(
+                  user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+              )
+              page = context.new_page()
 
+              print(f"Visiting {URL}...")
+              page.goto(URL, wait_until="networkidle", timeout=60000)
+
+              # En fazla 30 sn boyunca ya uyandırma butonunun ya da uygulamanın gelmesini bekle
               wake_button = page.locator("button:has-text('get this app back up')")
-              if wake_button.count() > 0 and wake_button.first.is_visible():
+              state = "unknown"
+              for _ in range(15):
+                  if wake_button.count() > 0 and wake_button.first.is_visible():
+                      state = "sleeping"
+                      break
+                  if is_app_loaded(page):
+                      state = "awake"
+                      break
+                  page.wait_for_timeout(2000)
+
+              if state == "sleeping":
                   print("App is sleeping. Clicking wake-up button...")
                   wake_button.first.click()
-                  page.wait_for_timeout(45000)
-                  print("App woken up successfully.")
-              else:
-                  print("App is already awake! Keeping WebSocket active...")
+
+                  # Uygulamanın gerçekten açılmasını bekle (en fazla 120 sn)
+                  woke_up = False
+                  for _ in range(40):
+                      page.wait_for_timeout(3000)
+                      if is_app_loaded(page):
+                          woke_up = True
+                          break
+
+                  if not woke_up:
+                      print("ERROR: Clicked wake-up button, but app did not load in time.")
+                      print("Page title:", page.title())
+                      browser.close()
+                      sys.exit(1)
+
+                  print("App woken up and verified successfully!")
+                  page.wait_for_timeout(10000)
+
+              elif state == "awake":
+                  print("App is awake and Streamlit UI verified! Keeping session active...")
                   page.wait_for_timeout(15000)
+
+              else:
+                  print("ERROR: Neither wake-up button nor Streamlit app appeared.")
+                  print("URL:", page.url)
+                  print("Title:", page.title())
+                  browser.close()
+                  sys.exit(1)
 
               browser.close()
           EOF
