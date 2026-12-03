@@ -171,7 +171,7 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p5"],
         mode="lines", line=dict(width=0),
-        fill="tonexty", fillcolor="rgba(56, 189, 248, 0.14)",
+        fill="tonexty", fillcolor="rgba(20, 184, 166, 0.14)",
         legendgroup="outer_band",
         name="5% – 95% Confidence Band"
     ))
@@ -186,7 +186,7 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p25"],
         mode="lines", line=dict(width=0),
-        fill="tonexty", fillcolor="rgba(56, 189, 248, 0.30)",
+        fill="tonexty", fillcolor="rgba(20, 184, 166, 0.30)",
         legendgroup="iqr_band",
         name="25% – 75% Interquartile Range"
     ))
@@ -195,7 +195,7 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p50"],
         mode="lines",
-        line=dict(color="#38bdf8", width=2.5),
+        line=dict(color="#2DD4BF", width=2.5),
         name="Median Trajectory (P50)"
     ))
     fig.add_trace(go.Scatter(
@@ -212,9 +212,21 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
             y=0.96, x=0.0,
             font=dict(size=15),
         ),
-        xaxis=dict(title="Trading Days Forward", automargin=True),
-        yaxis=dict(title=f"Projected Price ({currency})", automargin=True),
+        xaxis=dict(
+            title="Trading Days Forward",
+            automargin=True,
+            gridcolor="rgba(148, 163, 184, 0.12)",
+            zerolinecolor="rgba(148, 163, 184, 0.20)",
+        ),
+        yaxis=dict(
+            title=f"Projected Price ({currency})",
+            automargin=True,
+            gridcolor="rgba(148, 163, 184, 0.12)",
+            zerolinecolor="rgba(148, 163, 184, 0.20)",
+        ),
         template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         hovermode="x unified",
         height=460,
         # Move legend below the chart so it never collides with the title
@@ -240,7 +252,7 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
     fig.add_trace(go.Bar(
         x=hist_data["bin_centers"],
         y=hist_data["counts"],
-        marker_color="rgba(56, 189, 248, 0.65)",
+        marker_color="rgba(20, 184, 166, 0.65)",
         marker_line=dict(color="rgba(255, 255, 255, 0.15)", width=1),
         name="Frequency",
         showlegend=False
@@ -249,7 +261,7 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
     # Draw vertical reference lines without overlapping top text; display values cleanly in bottom legend
     fig.add_vline(x= sim_summary["percentile_5"], line_dash="dash", line_color="#ef4444", line_width=2)
     fig.add_vline(x=current_price, line_dash="dot", line_color="#e2e8f0", line_width=2)
-    fig.add_vline(x=sim_summary["median_target"], line_dash="solid", line_color="#38bdf8", line_width=2.5)
+    fig.add_vline(x=sim_summary["median_target"], line_dash="solid", line_color="#2DD4BF", line_width=2.5)
 
     # Dummy traces strictly for a clean, collision-free bottom legend
     fig.add_trace(go.Scatter(
@@ -264,7 +276,7 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
     ))
     fig.add_trace(go.Scatter(
         x=[None], y=[None], mode="lines",
-        line=dict(color="#38bdf8", width=2.5, dash="solid"),
+        line=dict(color="#2DD4BF", width=2.5, dash="solid"),
         name=f"Median: {sim_summary['median_target']:.1f}{currency}"
     ))
 
@@ -276,9 +288,21 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
             y=0.96, x=0.0,
             font=dict(size=15),
         ),
-        xaxis=dict(title=f"Terminal Price ({currency})", automargin=True),
-        yaxis=dict(title="Simulation Frequency", automargin=True),
+        xaxis=dict(
+            title=f"Terminal Price ({currency})",
+            automargin=True,
+            gridcolor="rgba(148, 163, 184, 0.12)",
+            zerolinecolor="rgba(148, 163, 184, 0.20)",
+        ),
+        yaxis=dict(
+            title="Simulation Frequency",
+            automargin=True,
+            gridcolor="rgba(148, 163, 184, 0.12)",
+            zerolinecolor="rgba(148, 163, 184, 0.20)",
+        ),
         template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
         height=460,
         bargap=0.05,
         legend=dict(
@@ -416,11 +440,11 @@ with st.sidebar:
                 use_container_width=True,
             )
 
-    run_btn = st.button("🚀 Run Quantitative Engine", type="primary", use_container_width=True)
+    run_btn = st.button("▶ Run Quantitative Engine", type="primary", use_container_width=True)
 
 
 # 6. Main Header
-st.title("📊 StochastiQ — Equity Risk & Simulation Engine")
+st.title("🌊 StochastiQ — Equity Risk & Simulation Engine")
 st.markdown(
     "Interactive equity risk & simulation engine combining **vectorized Monte Carlo modeling**, "
     "**historical & AI crash stress testing**, and **Gemini AI** executive briefs."
