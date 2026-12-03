@@ -18,7 +18,7 @@ from engine.stress_scenarios import (
 # 1. Page Configuration
 st.set_page_config(
     page_title="StochastiQ | Quantitative Risk Engine",
-    page_icon="📈",
+    page_icon=":material/monitoring:",
     layout="wide",
     initial_sidebar_state="auto"
 )
@@ -324,13 +324,13 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
 @st.fragment
 @st.fragment
 def render_ai_report_section(bundle: dict):
-    st.subheader("🤖 AI Executive Quantitative Risk Memo")
+    st.subheader(":primary[:material/summarize:] AI Executive Quantitative Risk Memo")
     st.caption(
         "Generates an institutional risk analysis alongside a plain-English summary "
         "for non-technical readers using Google Gemini."
     )
 
-    if st.button("✨ Generate AI Quantitative Risk Report", type="secondary"):
+    if st.button("Generate AI Quantitative Risk Report", icon=":material/auto_awesome:", type="secondary"):
         used = st.session_state.get("ai_calls", 0)
         if used >= 5:
             st.warning("Demo limit reached for this session (5 reports).")
@@ -340,7 +340,7 @@ def render_ai_report_section(bundle: dict):
         if ai_lock.acquire(blocking=False):
             try:
                 with st.spinner(
-                    "🧠 Generating your risk report… This usually takes 10–20 seconds. "
+                    "Generating your risk report… This usually takes 10–20 seconds. "
                     "Take a look at the data above while your report is being prepared."
                 ):
                     report_data = {
@@ -370,7 +370,7 @@ def render_ai_report_section(bundle: dict):
 
 # 5. Sidebar Controls & Macro Stress Test Module
 with st.sidebar:
-    st.title("🔷 StochastiQ")
+    st.title(":primary[◆] StochastiQ")
     st.caption("Equity Risk & Simulation Engine")
     st.divider()
 
@@ -404,7 +404,7 @@ with st.sidebar:
     vol_model_key = "ewma" if "EWMA" in vol_model_choice else "standard"
 
     st.divider()
-    st.subheader("📉 Market Crash Stress Tests")
+    st.subheader(":primary[:material/trending_down:] Market Crash Stress Tests")
     stress_scenario = st.selectbox(
         "Stress Scenario",
         options=list(STRESS_SCENARIOS.keys()),
@@ -431,7 +431,7 @@ with st.sidebar:
 
     selected_meta = STRESS_SCENARIOS[stress_scenario]
     if selected_meta.get("learn_more_url"):
-        with st.expander("📖 For the curious", expanded=False):
+        with st.expander("For the curious", icon=":material/menu_book:", expanded=False):
             if selected_meta.get("learn_more_blurb"):
                 st.caption(selected_meta["learn_more_blurb"])
             st.link_button(
@@ -444,7 +444,7 @@ with st.sidebar:
 
 
 # 6. Main Header
-st.title("🌊 StochastiQ — Equity Risk & Simulation Engine")
+st.title(":primary[:material/monitoring:] StochastiQ — Equity Risk & Simulation Engine")
 st.markdown(
     "Interactive equity risk & simulation engine combining **vectorized Monte Carlo modeling**, "
     "**historical & AI crash stress testing**, and **Gemini AI** executive briefs."
@@ -481,9 +481,10 @@ if st.session_state.analysis_done and st.session_state.sim_data:
 
     if bundle.get("vol_model") == "ewma":
         st.info(
-            f"📊 **EWMA Volatility Regime Active (RiskMetrics λ=0.94):** Recent market weighting adjusted "
+            f"**EWMA Volatility Regime Active (RiskMetrics λ=0.94):** Recent market weighting adjusted "
             f"base annualized volatility from **{bundle['vol_standard']*100:.2f}%** (2Y Equal-Weighted) "
-            f"to **{bundle['vol_ewma']*100:.2f}%** (EWMA)."
+            f"to **{bundle['vol_ewma']*100:.2f}%** (EWMA).",
+            icon=":material/show_chart:",
         )
 
     if bundle["stress_mode"]:
@@ -504,11 +505,12 @@ if st.session_state.analysis_done and st.session_state.sim_data:
             f"**STRESS SCENARIO ACTIVE — {s_info.get('label', 'Crisis Regime')}{hypothetical_tag}:** "
             f"Market Sensitivity (β vs. {bench}): **{eff_beta:.2f}**{beta_detail} | "
             f"Annualized Volatility: **{bundle['base_vol']*100:.1f}% → {bundle['effective_vol']*100:.1f}%** | "
-            f"Annualized Drift: **{bundle['base_drift']*100:.1f}% → {bundle['effective_drift']*100:.1f}%**"
+            f"Annualized Drift: **{bundle['base_drift']*100:.1f}% → {bundle['effective_drift']*100:.1f}%**",
+            icon=":material/warning:",
         )
 
     # --- Section A: Top KPI Cards (3+2 Responsive Layout) ---
-    st.subheader(f"📌 Key Quantitative Metrics — {bundle['ticker']}")
+    st.subheader(f":primary[:material/analytics:] Key Quantitative Metrics — {bundle['ticker']}")
 
     expected_return_pct = ((sim["median_target"] - spot) / spot) * 100
     is_ewma = bundle.get("vol_model") == "ewma"
@@ -553,7 +555,7 @@ if st.session_state.analysis_done and st.session_state.sim_data:
     st.divider()
 
     # --- Section B: Interactive Stochastic Charts ---
-    st.subheader("📈 Stochastic Price Projection & Terminal Distribution")
+    st.subheader(":primary[:material/stacked_line_chart:] Stochastic Price Projection & Terminal Distribution")
     chart_col1, chart_col2 = st.columns([3, 2])
 
     with chart_col1:
@@ -565,7 +567,7 @@ if st.session_state.analysis_done and st.session_state.sim_data:
         st.plotly_chart(hist_fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     # --- Section C: Scenario & Tail-Risk Breakdown Tables ---
-    tab1, tab2 = st.tabs(["🎯 Monte Carlo Price Percentiles", "🛡️ Daily Tail-Risk Matrix (VaR & CVaR)"])
+    tab1, tab2 = st.tabs([":material/target: Monte Carlo Price Percentiles", ":material/shield: Daily Tail-Risk Matrix (VaR & CVaR)"])
 
     with tab1:
         perc_df = pd.DataFrame({
@@ -620,4 +622,7 @@ if st.session_state.analysis_done and st.session_state.sim_data:
     render_ai_report_section(bundle)
 
 else:
-    st.info("👈 Select an equity ticker and parameters in the sidebar, then click **Run Quantitative Engine** to start.")
+    st.info(
+        "Select an equity ticker and parameters in the sidebar, then click **Run Quantitative Engine** to start.",
+        icon=":material/tune:",
+    )
