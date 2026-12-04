@@ -20,12 +20,209 @@ st.set_page_config(
     page_title="StochastiQ | Quantitative Risk Engine",
     page_icon=":material/monitoring:",
     layout="wide",
-    initial_sidebar_state="auto"
+    initial_sidebar_state="expanded"
 )
 
 st.markdown(
     """
     <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap');
+
+    /* Hide Streamlit default top gradient bar */
+    [data-testid="stDecoration"] {
+        display: none !important;
+    }
+
+    /* Matte Slate / Anthracite Surfaces */
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"],
+    [data-testid="stHeader"] {
+        background-color: #0F1115 !important;
+        color: #E6E8EC;
+    }
+    [data-testid="stSidebar"],
+    [data-testid="stSidebar"] > div:first-child {
+        background-color: #161920 !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    [data-testid="stSidebarHeader"] {
+        height: 2.25rem !important;
+        padding: 0.5rem 1rem 0 !important;
+    }
+    [data-testid="stSidebarUserContent"] {
+        padding-top: 0.25rem !important;
+    }
+    [data-testid="stSidebar"] h1 {
+        padding-top: 0 !important;
+        margin-top: 0 !important;
+    }
+
+    /* Editorial Typography Hierarchy */
+    html, body, [data-testid="stAppViewContainer"], p, label, li, button, input, textarea, [data-testid="stSidebar"] {
+        font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    [data-testid="stIconMaterial"],
+    .material-symbols-rounded {
+        font-family: "Material Symbols Rounded" !important;
+    }
+    h1, h2, h3,
+    [data-testid="stHeading"] h1,
+    [data-testid="stHeading"] h2,
+    [data-testid="stHeading"] h3 {
+        font-family: 'Newsreader', Georgia, serif !important;
+        letter-spacing: -0.02em !important;
+        font-weight: 500 !important;
+        color: #E6E8EC !important;
+    }
+    [data-testid="stCaptionContainer"],
+    [data-testid="stMetricLabel"],
+    [data-testid="stWidgetLabel"] p {
+        color: #8B929E !important;
+    }
+
+    /* Tabular Monospace Quantitative Outputs */
+    [data-testid="stMetricValue"],
+    [data-testid="stMetricDelta"],
+    [data-testid="stDataFrame"],
+    [data-testid="stTable"],
+    table,
+    code {
+        font-family: 'IBM Plex Mono', monospace !important;
+        font-variant-numeric: tabular-nums !important;
+    }
+
+    /* Matte Flat 4px Borders (Zero Shadows, Zero Glows) */
+    [data-testid="stMetric"] {
+        background-color: #161920 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 4px !important;
+        padding: 1rem 1.15rem !important;
+        box-shadow: none !important;
+    }
+    [data-testid="stMetricValue"] {
+        color: #E6E8EC !important;
+        font-weight: 500 !important;
+    }
+    [data-testid="stMetricDelta"],
+    [data-testid="stMetricDelta"] > div {
+        background-color: transparent !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        font-size: 0.78rem !important;
+        margin-top: 0.25rem !important;
+    }
+    [data-testid="stMetricDelta"] svg {
+        display: none !important;
+    }
+
+    /* Controls, Inputs, Expanders, Tabs & Containers */
+    .stButton > button,
+    .stLinkButton > a,
+    [data-testid="stTextInputRootElement"] > div,
+    [data-testid="stSelectbox"] > div > div,
+    [data-testid="stExpander"],
+    [data-testid="stVerticalBlockBorderWrapper"],
+    [data-testid="stAlert"],
+    [data-testid="stDataFrame"] {
+        border-radius: 4px !important;
+        box-shadow: none !important;
+        backdrop-filter: none !important;
+    }
+    .stButton > button[kind="primary"] {
+        background-color: #C89B54 !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        color: #0F1115 !important;
+        font-weight: 600 !important;
+    }
+    .stButton > button[kind="primary"]:hover {
+        background-color: #D6AC69 !important;
+        border-color: rgba(255, 255, 255, 0.18) !important;
+        color: #0F1115 !important;
+    }
+    .stButton > button[kind="secondary"],
+    .stLinkButton > a {
+        background-color: #161920 !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        color: #E6E8EC !important;
+    }
+    .stButton > button[kind="secondary"]:hover,
+    .stLinkButton > a:hover {
+        border-color: #C89B54 !important;
+        color: #E6E8EC !important;
+    }
+    [data-testid="stExpander"],
+    [data-testid="stVerticalBlockBorderWrapper"],
+    [data-testid="stDataFrame"] {
+        background-color: #161920 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        background-color: #181C24 !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-left: 2px solid #C89B54 !important;
+        padding: 0.35rem 0.5rem !important;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] h3 {
+        color: #C89B54 !important;
+        font-size: 1.25rem !important;
+        letter-spacing: -0.01em !important;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] p,
+    [data-testid="stVerticalBlockBorderWrapper"] li {
+        color: #C5CBD3 !important;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] code {
+        color: #E6E8EC !important;
+        background-color: #0F1115 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 3px !important;
+        padding: 0.10rem 0.38rem !important;
+    }
+    [data-testid="stVerticalBlockBorderWrapper"] em {
+        color: #8B929E !important;
+        font-size: 0.86rem !important;
+    }
+    [data-testid="stTextInputRootElement"] > div,
+    [data-testid="stSelectbox"] > div > div {
+        background-color: #0F1115 !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+    }
+    [data-testid="stAlert"] {
+        background-color: #161920 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    }
+    [data-testid="stRadio"] div[role="radiogroup"] {
+        gap: 0.55rem !important;
+    }
+    [data-testid="stRadio"] label {
+        line-height: 1.35 !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"]:has(.stLinkButton) summary p {
+        color: #2E9E6B !important;
+        font-weight: 600 !important;
+    }
+    .editorial-header-rule {
+        border: none;
+        height: 1px;
+        background: rgba(255, 255, 255, 0.10);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+        margin: 0.25rem 0 0.90rem 0;
+    }
+
+    /* Tabs */
+    button[data-baseweb="tab"] {
+        font-family: 'IBM Plex Sans', sans-serif !important;
+        color: #8B929E !important;
+        border-radius: 4px 4px 0 0 !important;
+    }
+    button[data-baseweb="tab"][aria-selected="true"] {
+        color: #E6E8EC !important;
+    }
+    div[data-baseweb="tab-highlight"] {
+        background-color: #C89B54 !important;
+    }
+
+    /* Responsive Breakpoints */
     @media (max-width: 1100px) {
         [data-testid="stHorizontalBlock"] {
             flex-wrap: wrap !important;
@@ -156,6 +353,40 @@ PLOTLY_CONFIG = {
 }
 
 
+def apply_chart_theme(fig: go.Figure) -> go.Figure:
+    """Apply restrained matte editorial styling and IBM Plex typography to Plotly figures."""
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="IBM Plex Sans, sans-serif", color="#E6E8EC", size=12),
+        title_font=dict(family="Newsreader, Georgia, serif", color="#E6E8EC", size=17),
+        hoverlabel=dict(
+            bgcolor="#161920",
+            bordercolor="rgba(255, 255, 255, 0.14)",
+            font=dict(family="IBM Plex Mono, monospace", size=12, color="#E6E8EC"),
+        ),
+        xaxis=dict(
+            automargin=True,
+            tickfont=dict(family="IBM Plex Mono, monospace", color="#8B929E", size=11),
+            title_font=dict(family="IBM Plex Sans, sans-serif", color="#8B929E", size=12),
+            gridcolor="rgba(255, 255, 255, 0.06)",
+            zerolinecolor="rgba(255, 255, 255, 0.12)",
+            linecolor="rgba(255, 255, 255, 0.10)",
+        ),
+        yaxis=dict(
+            automargin=True,
+            tickfont=dict(family="IBM Plex Mono, monospace", color="#8B929E", size=11),
+            title_font=dict(family="IBM Plex Sans, sans-serif", color="#8B929E", size=12),
+            gridcolor="rgba(255, 255, 255, 0.06)",
+            zerolinecolor="rgba(255, 255, 255, 0.12)",
+            linecolor="rgba(255, 255, 255, 0.10)",
+        ),
+        legend_font=dict(family="IBM Plex Sans, sans-serif", size=11, color="#8B929E"),
+    )
+    return fig
+
+
 def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: int) -> go.Figure:
     days_axis = bands["days_axis"]
 
@@ -171,7 +402,7 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p5"],
         mode="lines", line=dict(width=0),
-        fill="tonexty", fillcolor="rgba(20, 184, 166, 0.14)",
+        fill="tonexty", fillcolor="rgba(200, 155, 84, 0.12)",
         legendgroup="outer_band",
         name="5% – 95% Confidence Band"
     ))
@@ -186,7 +417,7 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p25"],
         mode="lines", line=dict(width=0),
-        fill="tonexty", fillcolor="rgba(20, 184, 166, 0.30)",
+        fill="tonexty", fillcolor="rgba(200, 155, 84, 0.25)",
         legendgroup="iqr_band",
         name="25% – 75% Interquartile Range"
     ))
@@ -195,13 +426,13 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["p50"],
         mode="lines",
-        line=dict(color="#2DD4BF", width=2.5),
+        line=dict(color="#C89B54", width=2.5),
         name="Median Trajectory (P50)"
     ))
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["mean"],
         mode="lines",
-        line=dict(color="#f59e0b", width=2, dash="dash"),
+        line=dict(color="#E6E8EC", width=2, dash="dash"),
         name="Expected Mean Trajectory"
     ))
 
@@ -210,23 +441,9 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
         title=dict(
             text=f"{ticker} — Monte Carlo GBM Price Cone ({num_simulations:,} Paths)",
             y=0.96, x=0.0,
-            font=dict(size=15),
         ),
-        xaxis=dict(
-            title="Trading Days Forward",
-            automargin=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-            zerolinecolor="rgba(148, 163, 184, 0.20)",
-        ),
-        yaxis=dict(
-            title=f"Projected Price ({currency})",
-            automargin=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-            zerolinecolor="rgba(148, 163, 184, 0.20)",
-        ),
-        template="plotly_dark",
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
+        xaxis_title="Trading Days Forward",
+        yaxis_title=f"Projected Price ({currency})",
         hovermode="x unified",
         height=460,
         # Move legend below the chart so it never collides with the title
@@ -236,13 +453,12 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
             y=-0.22,
             xanchor="center",
             x=0.5,
-            font=dict(size=11),
             itemclick="toggle",
             itemdoubleclick="toggleothers",
         ),
         margin=dict(l=16, r=16, t=58, b=95),
     )
-    return fig
+    return apply_chart_theme(fig)
 
 
 def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: float, currency: str) -> go.Figure:
@@ -252,31 +468,31 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
     fig.add_trace(go.Bar(
         x=hist_data["bin_centers"],
         y=hist_data["counts"],
-        marker_color="rgba(20, 184, 166, 0.65)",
-        marker_line=dict(color="rgba(255, 255, 255, 0.15)", width=1),
+        marker_color="rgba(200, 155, 84, 0.55)",
+        marker_line=dict(color="rgba(255, 255, 255, 0.10)", width=1),
         name="Frequency",
         showlegend=False
     ))
 
     # Draw vertical reference lines without overlapping top text; display values cleanly in bottom legend
-    fig.add_vline(x= sim_summary["percentile_5"], line_dash="dash", line_color="#ef4444", line_width=2)
-    fig.add_vline(x=current_price, line_dash="dot", line_color="#e2e8f0", line_width=2)
-    fig.add_vline(x=sim_summary["median_target"], line_dash="solid", line_color="#2DD4BF", line_width=2.5)
+    fig.add_vline(x=sim_summary["percentile_5"], line_dash="dash", line_color="#D1495B", line_width=2)
+    fig.add_vline(x=current_price, line_dash="dot", line_color="#8B929E", line_width=2)
+    fig.add_vline(x=sim_summary["median_target"], line_dash="solid", line_color="#C89B54", line_width=2.5)
 
     # Dummy traces strictly for a clean, collision-free bottom legend
     fig.add_trace(go.Scatter(
         x=[None], y=[None], mode="lines",
-        line=dict(color="#ef4444", width=2, dash="dash"),
+        line=dict(color="#D1495B", width=2, dash="dash"),
         name=f"P5 Tail: {sim_summary['percentile_5']:.1f}{currency}"
     ))
     fig.add_trace(go.Scatter(
         x=[None], y=[None], mode="lines",
-        line=dict(color="#e2e8f0", width=2, dash="dot"),
+        line=dict(color="#8B929E", width=2, dash="dot"),
         name=f"Spot: {current_price:.1f}{currency}"
     ))
     fig.add_trace(go.Scatter(
         x=[None], y=[None], mode="lines",
-        line=dict(color="#2DD4BF", width=2.5, dash="solid"),
+        line=dict(color="#C89B54", width=2.5, dash="solid"),
         name=f"Median: {sim_summary['median_target']:.1f}{currency}"
     ))
 
@@ -286,23 +502,9 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
         title=dict(
             text="Terminal Price Distribution at Horizon",
             y=0.96, x=0.0,
-            font=dict(size=15),
         ),
-        xaxis=dict(
-            title=f"Terminal Price ({currency})",
-            automargin=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-            zerolinecolor="rgba(148, 163, 184, 0.20)",
-        ),
-        yaxis=dict(
-            title="Simulation Frequency",
-            automargin=True,
-            gridcolor="rgba(148, 163, 184, 0.12)",
-            zerolinecolor="rgba(148, 163, 184, 0.20)",
-        ),
-        template="plotly_dark",
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
+        xaxis_title=f"Terminal Price ({currency})",
+        yaxis_title="Simulation Frequency",
         height=460,
         bargap=0.05,
         legend=dict(
@@ -311,26 +513,25 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
             y=-0.22,
             xanchor="center",
             x=0.5,
-            font=dict(size=11),
             itemclick="toggle",
             itemdoubleclick="toggleothers",
         ),
         margin=dict(l=16, r=16, t=58, b=95),
     )
-    return fig
+    return apply_chart_theme(fig)
 
 
 # 4. Isolated AI Report Fragment (Prevents full-page chart re-rendering when clicked)
 @st.fragment
 @st.fragment
 def render_ai_report_section(bundle: dict):
-    st.subheader(":primary[:material/summarize:] AI Executive Quantitative Risk Memo")
+    st.subheader("AI Executive Quantitative Risk Memo")
     st.caption(
         "Generates an institutional risk analysis alongside a plain-English summary "
         "for non-technical readers using Google Gemini."
     )
 
-    if st.button("Generate AI Quantitative Risk Report", icon=":material/auto_awesome:", type="secondary"):
+    if st.button("Generate AI Quantitative Risk Report", type="secondary"):
         used = st.session_state.get("ai_calls", 0)
         if used >= 5:
             st.warning("Demo limit reached for this session (5 reports).")
@@ -380,31 +581,7 @@ with st.sidebar:
         help="Examples: NVDA, LLY, AAPL, MSFT, THYAO.IS, GARAN.IS"
     )
 
-    sim_days = st.slider(
-        "Simulation Horizon (Trading Days)",
-        min_value=30,
-        max_value=252,
-        value=252,
-        step=10,
-        help="252 trading days = 1 full market year"
-    )
-
-    num_simulations = st.selectbox(
-        "Monte Carlo Paths",
-        options=[1000, 5000, 10000],
-        index=2
-    )
-
-    vol_model_choice = st.radio(
-        "Volatility Estimation Model",
-        options=["Standard (Equal-Weighted)", "EWMA (RiskMetrics λ=0.94)"],
-        index=0,
-        help="Standard weights all 2-year historical days equally. EWMA applies exponential decay (λ=0.94) to weight recent market volatility more heavily."
-    )
-    vol_model_key = "ewma" if "EWMA" in vol_model_choice else "standard"
-
-    st.divider()
-    st.subheader(":primary[:material/trending_down:] Market Crash Stress Tests")
+    st.subheader("Market Crash Stress Tests")
     stress_scenario = st.selectbox(
         "Stress Scenario",
         options=list(STRESS_SCENARIOS.keys()),
@@ -431,7 +608,7 @@ with st.sidebar:
 
     selected_meta = STRESS_SCENARIOS[stress_scenario]
     if selected_meta.get("learn_more_url"):
-        with st.expander("For the curious", icon=":material/menu_book:", expanded=False):
+        with st.expander("For the curious", expanded=False):
             if selected_meta.get("learn_more_blurb"):
                 st.caption(selected_meta["learn_more_blurb"])
             st.link_button(
@@ -440,11 +617,36 @@ with st.sidebar:
                 use_container_width=True,
             )
 
+    with st.expander("Model Parameters", expanded=False):
+        sim_days = st.slider(
+            "Simulation Horizon (Trading Days)",
+            min_value=30,
+            max_value=252,
+            value=252,
+            step=10,
+            help="252 trading days = 1 full market year"
+        )
+
+        num_simulations = st.selectbox(
+            "Monte Carlo Paths",
+            options=[1000, 5000, 10000],
+            index=2
+        )
+
+        vol_model_choice = st.radio(
+            "Volatility Estimation Model",
+            options=["Standard (Equal-Weighted)", "EWMA (RiskMetrics λ=0.94) — Recommended"],
+            index=1,
+            help="Standard weights all 2-year historical days equally. EWMA applies exponential decay (λ=0.94) to weight recent market volatility more heavily."
+        )
+        vol_model_key = "ewma" if "EWMA" in vol_model_choice else "standard"
+
     run_btn = st.button("▶ Run Quantitative Engine", type="primary", use_container_width=True)
 
 
 # 6. Main Header
-st.title(":primary[:material/monitoring:] StochastiQ — Equity Risk & Simulation Engine")
+st.title("StochastiQ — Equity Risk & Simulation Engine")
+st.markdown('<hr class="editorial-header-rule">', unsafe_allow_html=True)
 st.markdown(
     "Interactive equity risk & simulation engine combining **vectorized Monte Carlo modeling**, "
     "**historical & AI crash stress testing**, and **Gemini AI** executive briefs."
@@ -483,8 +685,7 @@ if st.session_state.analysis_done and st.session_state.sim_data:
         st.info(
             f"**EWMA Volatility Regime Active (RiskMetrics λ=0.94):** Recent market weighting adjusted "
             f"base annualized volatility from **{bundle['vol_standard']*100:.2f}%** (2Y Equal-Weighted) "
-            f"to **{bundle['vol_ewma']*100:.2f}%** (EWMA).",
-            icon=":material/show_chart:",
+            f"to **{bundle['vol_ewma']*100:.2f}%** (EWMA)."
         )
 
     if bundle["stress_mode"]:
@@ -505,31 +706,31 @@ if st.session_state.analysis_done and st.session_state.sim_data:
             f"**STRESS SCENARIO ACTIVE — {s_info.get('label', 'Crisis Regime')}{hypothetical_tag}:** "
             f"Market Sensitivity (β vs. {bench}): **{eff_beta:.2f}**{beta_detail} | "
             f"Annualized Volatility: **{bundle['base_vol']*100:.1f}% → {bundle['effective_vol']*100:.1f}%** | "
-            f"Annualized Drift: **{bundle['base_drift']*100:.1f}% → {bundle['effective_drift']*100:.1f}%**",
-            icon=":material/warning:",
+            f"Annualized Drift: **{bundle['base_drift']*100:.1f}% → {bundle['effective_drift']*100:.1f}%**"
         )
 
     # --- Section A: Top KPI Cards (3+2 Responsive Layout) ---
-    st.subheader(f":primary[:material/analytics:] Key Quantitative Metrics — {bundle['ticker']}")
+    st.subheader(f"Key Quantitative Metrics — {bundle['ticker']}")
 
     expected_return_pct = ((sim["median_target"] - spot) / spot) * 100
     is_ewma = bundle.get("vol_model") == "ewma"
     if bundle["stress_mode"]:
         short_label = (bundle.get("stress_info") or {}).get("short_label", "Crisis Stress")
-        vol_badge = f"{short_label} (EWMA)" if is_ewma else short_label
+        vol_badge = f"Stressed · {short_label} (EWMA)" if is_ewma else f"Stressed · {short_label}"
     else:
-        vol_badge = "EWMA (λ=0.94)" if is_ewma else "Historical (2Y)"
+        vol_badge = "EWMA (λ=0.94)" if is_ewma else "2Y Equal-Weighted"
 
     row1 = st.columns(3)
     row1[0].metric(
         label="Current Spot Price",
         value=f"{spot:.2f} {cur}",
-        delta=f"Drift: {bundle['effective_drift']*100:.1f}% / yr",
+        delta=f"Annualized drift: {bundle['effective_drift']*100:+.1f}%",
+        delta_color="normal" if bundle["effective_drift"] >= 0 else "inverse",
     )
     row1[1].metric(
         label=f"Median Target ({bundle['sim_days']}d)",
         value=f"{sim['median_target']:.2f} {cur}",
-        delta=f"{expected_return_pct:+.1f}% vs Spot",
+        delta=f"{expected_return_pct:+.1f}% vs spot",
     )
     row1[2].metric(
         label="Annualized Volatility (σ)",
@@ -542,20 +743,20 @@ if st.session_state.analysis_done and st.session_state.sim_data:
     row2[1].metric(
         label="95% Daily CVaR (Tail Loss)",
         value=f"-{risk['cvar_95']*100:.2f}%",
-        delta=f"95% Hist VaR: -{risk['var_hist_95']*100:.2f}%",
+        delta=f"Avg. worst 5% day · VaR -{risk['var_hist_95']*100:.2f}%",
         delta_color="inverse",
     )
     row2[2].metric(
         label="Max Historical Drawdown",
         value=f"{risk['max_drawdown']*100:.2f}%",
-        delta="2-Year Peak-to-Trough",
+        delta="Worst 2Y peak-to-trough drop",
         delta_color="inverse",
     )
 
     st.divider()
 
     # --- Section B: Interactive Stochastic Charts ---
-    st.subheader(":primary[:material/stacked_line_chart:] Stochastic Price Projection & Terminal Distribution")
+    st.subheader("Stochastic Price Projection & Terminal Distribution")
     chart_col1, chart_col2 = st.columns([3, 2])
 
     with chart_col1:
@@ -567,7 +768,7 @@ if st.session_state.analysis_done and st.session_state.sim_data:
         st.plotly_chart(hist_fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     # --- Section C: Scenario & Tail-Risk Breakdown Tables ---
-    tab1, tab2 = st.tabs([":material/target: Monte Carlo Price Percentiles", ":material/shield: Daily Tail-Risk Matrix (VaR & CVaR)"])
+    tab1, tab2 = st.tabs(["Monte Carlo Price Percentiles", "Daily Tail-Risk Matrix (VaR & CVaR)"])
 
     with tab1:
         perc_df = pd.DataFrame({
@@ -622,7 +823,16 @@ if st.session_state.analysis_done and st.session_state.sim_data:
     render_ai_report_section(bundle)
 
 else:
-    st.info(
-        "Select an equity ticker and parameters in the sidebar, then click **Run Quantitative Engine** to start.",
-        icon=":material/tune:",
-    )
+    with st.container(border=True):
+        st.markdown(
+            """### How to Start
+
+Configure an equity symbol and optional market crash scenario in the left control panel (top-left `»` icon), then click **▶ Run Quantitative Engine** to generate forward price distributions, historical tail-risk metrics, and an executive risk brief.
+
+**Some Suggested Tickers** *(supports any global equity symbol listed on Yahoo Finance)*
+* **U.S. Equities:** `NVDA` · `AAPL` · `MSFT` · `GOOGL` · `KO` · `JPM`
+* **Borsa İstanbul (BIST):** `THYAO.IS` · `GARAN.IS` · `AKBNK.IS` · `ASELS.IS` · `KCHOL.IS`
+
+---
+*Disclaimer: All simulations, stress scenarios, and risk figures are mathematical outputs based on historical data and model assumptions. They are intended strictly for educational and analytical purposes and do not constitute financial advice.*"""
+        )
