@@ -71,7 +71,7 @@ def _call_gemini(model: str, key: str, prompt: str, ctx, timeout: int = PER_CALL
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.35, "maxOutputTokens": MAX_OUTPUT_TOKENS},
+        "generationConfig": {"temperature": 0.55, "maxOutputTokens": MAX_OUTPUT_TOKENS},
     }
     req = urllib.request.Request(
         url,
@@ -138,7 +138,6 @@ def _build_deterministic_quant_report(
     prob_above = 0.5 * (1.0 + math.erf(d2 / math.sqrt(2.0))) * 100.0
     paths_out_of_10 = round(prob_above / 10.0)
 
-    vp95 = risk_results["var_param_95"] * 100
     vh95 = risk_results["var_hist_95"] * 100
     cvar95 = risk_results["cvar_95"] * 100
     mdd = risk_results["max_drawdown"] * 100
@@ -161,24 +160,10 @@ def _build_deterministic_quant_report(
             f"**{paths_out_of_10} out of 10** simulated paths (**{prob_above:.1f}%**) finishing above today's price."
         )
 
-    if vh95 > vp95:
-        tail_comment = (
-            f"Comparing actual historical drops (**-{vh95:.2f}%** Historical VaR) against standard bell-curve estimates "
-            f"(**-{vp95:.2f}%** Parametric VaR) shows that real-world market sell-offs in this stock have been sharper "
-            f"than a smooth, textbook distribution would suggest."
-        )
-    else:
-        tail_comment = (
-            f"Comparing actual historical drops (**-{vh95:.2f}%** Historical VaR) against standard bell-curve estimates "
-            f"(**-{vp95:.2f}%** Parametric VaR) shows that historical daily sell-offs have generally stayed in line with "
-            f"(or slightly milder than) a standard textbook distribution."
-        )
-
     return f"""Under the selected model assumptions{stress_note} over a **{sim_days}-trading-day** horizon, the median simulated price for **{ticker}** is **{med_str}** (compared to the current price of **{spot_str}**), with approximately **{prob_above:.1f}%** of simulated outcomes ending above today's price.
 
 * **Upward Momentum vs. Daily Swings:** Even though the stock experiences wide price swings—creating a broad 90% range between **{p5_str}** (5th percentile) and **{p95_str}** (95th percentile)—{momentum_comment}
 * **Why the Average is Higher than the Median:** The average simulated price (**{mean_str}**) sits noticeably higher than the typical middle outcome (**{med_str}**). This happens because a small number of strong rally scenarios pull the average up; therefore, the **median ({med_str})** is a more realistic benchmark for a typical scenario than the overall average.
-* **Theory vs. Real-World Sell-Offs:** {tail_comment}
 * **What Happens on the Worst Days:** On 95% of historical trading days, single-day drops stayed milder than **-{vh95:.2f}%** (VaR). However, during the worst 5% of market sell-offs, losses did not just stop there—they deepened to an average drop of **-{cvar95:.2f}%** (CVaR), with a worst two-year peak-to-bottom decline of **{mdd:.2f}%**.
 
 *Note: These figures and insights are based strictly on historical data and model assumptions. They represent mathematical model outputs rather than predictions and are not financial advice.*"""
@@ -215,18 +200,51 @@ def generate_risk_memo(
     paths_out_of_10 = round(prob_above / 10.0)
 
     stress_context = _format_stress_note(stress_mode, stress_info)
+    median_ret_pct = (
+        ((sim_results["median_target"] - data["current_price"]) / data["current_price"]) * 100.0
+        if data["current_price"] > 0
+        else 0.0
+    )
 
     prompt_text = (
-        f"Write a clear, easy-to-understand analytical summary in English for {ticker}. "
-        f"Use zero academic jargon (do not use words like leptokurtic, Gaussian, or variance drag). "
-        f"Never use the '$' symbol (always write '{cur_code}' instead, e.g., '{cur_code} 216.00'). "
-        f"Use Markdown bolding (**...**) for key numbers and phrases so the text is easy to scan.\n\n"
-        f"Follow this EXACT layout (1 intro paragraph, 4 bullet points with these exact bold titles, and 1 italic disclaimer at the end):\n\n"
-        f"Under the selected model assumptions{stress_context} over a **{sim_days}-trading-day** horizon, the median simulated price for **{ticker}** is **{cur_code} {sim_results['median_target']:.2f}** (compared to the current price of **{cur_code} {data['current_price']:.2f}**), with approximately **{prob_above:.1f}%** of simulated outcomes ending above today's price.\n\n"
-        f"* **Upward Momentum vs. Daily Swings:** Explain the 90% range between **{cur_code} {sim_results['percentile_5']:.2f}** (5th percentile) and **{cur_code} {sim_results['percentile_95']:.2f}** (95th percentile), and interpret what roughly **{paths_out_of_10} out of 10** simulated paths (**{prob_above:.1f}%**) finishing above today's price means for trend strength versus daily swings.\n"
-        f"* **Why the Average is Higher than the Median:** Explain why the average simulated price (**{cur_code} {sim_results['mean_target']:.2f}**) sits higher than the median (**{cur_code} {sim_results['median_target']:.2f}**) due to a small number of strong rally scenarios pulling the average up, making the **median ({cur_code} {sim_results['median_target']:.2f})** a more realistic benchmark for a typical scenario.\n"
-        f"* **Theory vs. Real-World Sell-Offs:** Compare actual historical drops (**-{risk_results['var_hist_95']*100:.2f}%** Historical VaR) against standard bell-curve estimates (**-{risk_results['var_param_95']*100:.2f}%** Parametric VaR) and state in plain English whether real-world sell-offs in this stock have been sharper or milder than a smooth textbook distribution suggests.\n"
-        f"* **What Happens on the Worst Days:** Explain that on 95% of trading days single-day drops stayed milder than **-{risk_results['var_hist_95']*100:.2f}%** (VaR), but during the worst 5% of market sell-offs losses deepened to an average drop of **-{risk_results['cvar_95']*100:.2f}%** (CVaR), with a worst two-year peak-to-bottom decline of **{risk_results['max_drawdown']*100:.2f}%**.\n\n"
+        f"You are an equity risk analyst writing a concise, plain-English risk brief for {ticker}.\n"
+        f"Tone & Style Rules:\n"
+        f"- Keep a calm, clear, institutional-yet-accessible tone with ZERO academic jargon "
+        f"(never use words like leptokurtic, Gaussian, stochastic, heteroskedasticity, or variance drag).\n"
+        f"- Never use the '$' symbol; always write '{cur_code}' before prices (e.g., '{cur_code} 216.00').\n"
+        f"- Use ONLY the exact numbers provided below—never invent or round them inconsistently.\n"
+        f"- Use Markdown bolding (**...**) on key figures and short scannable takeaways.\n"
+        f"- Write fresh, original phrasing tailored specifically to what stands out in THIS stock's numbers "
+        f"and regime. Do NOT open with a generic boilerplate sentence like 'Under the selected model assumptions...'.\n\n"
+        f"Model Data Snapshot:\n"
+        f"- Ticker: {ticker}\n"
+        f"- Horizon: {sim_days} trading days\n"
+        f"- Regime: {stress_context.strip(' ()') if stress_context else 'Baseline (2-year historical calibration)'}\n"
+        f"- Current Spot Price: {cur_code} {data['current_price']:.2f}\n"
+        f"- Annualized Volatility: {sigma * 100:.1f}%\n"
+        f"- Annualized Drift: {mu * 100:+.1f}%\n"
+        f"- Median Target (P50): {cur_code} {sim_results['median_target']:.2f} ({median_ret_pct:+.1f}% vs. spot)\n"
+        f"- Expected Mean Target: {cur_code} {sim_results['mean_target']:.2f}\n"
+        f"- 90% Simulated Range (P5 to P95): {cur_code} {sim_results['percentile_5']:.2f} to {cur_code} {sim_results['percentile_95']:.2f}\n"
+        f"- Simulated Paths Finishing Above Spot: {prob_above:.1f}% (~{paths_out_of_10} out of 10 paths)\n"
+        f"- 95% Daily Historical VaR (actual worst-5% threshold): -{risk_results['var_hist_95'] * 100:.2f}%\n"
+        f"- 95% Daily CVaR / Average Loss on Worst 5% of Days: -{risk_results['cvar_95'] * 100:.2f}%\n"
+        f"- Worst 2-Year Peak-to-Bottom Drawdown: {risk_results['max_drawdown'] * 100:.2f}%\n\n"
+        f"Required Structure:\n"
+        f"1. **Opening Paragraph (2–3 sentences):** Lead directly with the most interesting insight for {ticker} "
+        f"(for example, whether heavy volatility is dragging the median below spot, whether strong trend carries most "
+        f"paths higher, or how the active stress scenario reshapes risk), naturally weaving in the horizon, spot price, "
+        f"median target, and probability of finishing above spot.\n"
+        f"2. **Exactly 3 Bullet Points** (each starting with a concise bold thematic title tailored to the data, ~2 sentences each):\n"
+        f"   - Bullet 1: Trend vs. Daily Swings — interpret the 90% range (P5 to P95), annualized volatility, and what "
+        f"~{paths_out_of_10} out of 10 paths ({prob_above:.1f}%) finishing above spot implies.\n"
+        f"   - Bullet 2: Mean vs. Median Gap — explain in plain English why the average target ({cur_code} {sim_results['mean_target']:.2f}) "
+        f"sits above the median ({cur_code} {sim_results['median_target']:.2f}) due to upside outliers, making the median "
+        f"the more grounded benchmark for a typical outcome.\n"
+        f"   - Bullet 3: Worst-Day Tail Risk — put the daily VaR (-{risk_results['var_hist_95'] * 100:.2f}%), average worst-5% day "
+        f"loss CVaR (-{risk_results['cvar_95'] * 100:.2f}%), and 2-year max drawdown ({risk_results['max_drawdown'] * 100:.2f}%) "
+        f"into plain, practical perspective.\n"
+        f"3. **Final Italic Disclaimer (exact text):**\n"
         f"*Note: These figures and insights are based strictly on historical data and model assumptions. They represent mathematical model outputs rather than predictions and are not financial advice.*"
     )
 

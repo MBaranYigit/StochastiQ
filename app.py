@@ -129,15 +129,52 @@ st.markdown(
         backdrop-filter: none !important;
     }
     .stButton > button[kind="primary"] {
+        position: relative !important;
+        overflow: hidden !important;
         background-color: #C89B54 !important;
-        border: 1px solid rgba(255, 255, 255, 0.10) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
         color: #0F1115 !important;
         font-weight: 600 !important;
+        transition: background-color 180ms ease, border-color 180ms ease, transform 100ms ease !important;
+    }
+    .stButton > button[kind="primary"]::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -130%;
+        width: 55%;
+        height: 100%;
+        background: linear-gradient(
+            115deg,
+            rgba(255, 255, 255, 0) 0%,
+            rgba(255, 248, 232, 0.28) 50%,
+            rgba(255, 255, 255, 0) 100%
+        );
+        transform: skewX(-18deg);
+        animation: brushedGoldSheen 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        pointer-events: none;
     }
     .stButton > button[kind="primary"]:hover {
         background-color: #D6AC69 !important;
-        border-color: rgba(255, 255, 255, 0.18) !important;
+        border-color: rgba(255, 255, 255, 0.22) !important;
         color: #0F1115 !important;
+    }
+    .stButton > button[kind="primary"]:active {
+        transform: translateY(1px) !important;
+    }
+    @keyframes brushedGoldSheen {
+        0%, 72% {
+            left: -130%;
+        }
+        100% {
+            left: 165%;
+        }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .stButton > button[kind="primary"]::after {
+            animation: none !important;
+            display: none !important;
+        }
     }
     .stButton > button[kind="secondary"],
     .stLinkButton > a {
@@ -197,8 +234,19 @@ st.markdown(
     [data-testid="stRadio"] label {
         line-height: 1.35 !important;
     }
+    [data-testid="stSidebar"] [data-testid="stExpander"]:has(.stLinkButton) {
+        border-color: rgba(200, 155, 84, 0.28) !important;
+        transition: border-color 180ms ease !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"]:has(.stLinkButton):hover {
+        border-color: rgba(200, 155, 84, 0.72) !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stExpander"]:has(.stLinkButton) summary svg {
+        color: #C89B54 !important;
+        fill: #C89B54 !important;
+    }
     [data-testid="stSidebar"] [data-testid="stExpander"]:has(.stLinkButton) summary p {
-        color: #2E9E6B !important;
+        color: #C89B54 !important;
         font-weight: 600 !important;
     }
     .editorial-header-rule {
@@ -207,6 +255,23 @@ st.markdown(
         background: rgba(255, 255, 255, 0.10);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
         margin: 0.25rem 0 0.90rem 0;
+    }
+    .chart-title {
+        font-family: 'Newsreader', Georgia, serif;
+        font-size: 1.12rem;
+        font-weight: 500;
+        color: #E6E8EC;
+        line-height: 1.3;
+        margin: 0.20rem 0 0.10rem 0;
+        word-wrap: break-word;
+    }
+    .chart-subtitle {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.78rem;
+        font-weight: 400;
+        color: #8B929E;
+        margin-left: 0.35rem;
+        white-space: nowrap;
     }
 
     /* Tabs */
@@ -241,8 +306,33 @@ st.markdown(
         }
     }
     @media (max-width: 640px) {
+        .block-container {
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+        h1 {
+            font-size: 1.65rem !important;
+            line-height: 1.2 !important;
+        }
+        h2, h3 {
+            font-size: 1.28rem !important;
+            line-height: 1.25 !important;
+        }
+        .chart-title {
+            font-size: 1.02rem !important;
+        }
+        .chart-subtitle {
+            display: inline-block;
+            margin-left: 0;
+            margin-top: 0.1rem;
+        }
         [data-testid="stMetricValue"] {
             font-size: 1.55rem !important;
+        }
+        button[data-baseweb="tab"] {
+            font-size: 0.86rem !important;
+            padding-left: 0.55rem !important;
+            padding-right: 0.55rem !important;
         }
     }
     [data-testid="stPlotlyChart"] [data-testid="stElementToolbar"] {
@@ -404,7 +494,7 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
         mode="lines", line=dict(width=0),
         fill="tonexty", fillcolor="rgba(200, 155, 84, 0.12)",
         legendgroup="outer_band",
-        name="5% – 95% Confidence Band"
+        name="5%–95% Band"
     ))
 
     # 25th - 75th Percentile Interquartile Band
@@ -419,7 +509,7 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
         mode="lines", line=dict(width=0),
         fill="tonexty", fillcolor="rgba(200, 155, 84, 0.25)",
         legendgroup="iqr_band",
-        name="25% – 75% Interquartile Range"
+        name="25%–75% Range"
     ))
 
     # Median (P50) & Expected Mean Trajectories
@@ -427,36 +517,32 @@ def build_fan_chart(bands: dict, ticker: str, currency: str, num_simulations: in
         x=days_axis, y=bands["p50"],
         mode="lines",
         line=dict(color="#C89B54", width=2.5),
-        name="Median Trajectory (P50)"
+        name="Median (P50)"
     ))
     fig.add_trace(go.Scatter(
         x=days_axis, y=bands["mean"],
         mode="lines",
         line=dict(color="#E6E8EC", width=2, dash="dash"),
-        name="Expected Mean Trajectory"
+        name="Expected Mean"
     ))
 
     fig.update_layout(
         autosize=True,
-        title=dict(
-            text=f"{ticker} — Monte Carlo GBM Price Cone ({num_simulations:,} Paths)",
-            y=0.96, x=0.0,
-        ),
         xaxis_title="Trading Days Forward",
         yaxis_title=f"Projected Price ({currency})",
         hovermode="x unified",
-        height=460,
+        height=410,
         # Move legend below the chart so it never collides with the title
         legend=dict(
             orientation="h",
             yanchor="top",
-            y=-0.22,
+            y=-0.20,
             xanchor="center",
             x=0.5,
             itemclick="toggle",
             itemdoubleclick="toggleothers",
         ),
-        margin=dict(l=16, r=16, t=58, b=95),
+        margin=dict(l=8, r=8, t=16, b=88),
     )
     return apply_chart_theme(fig)
 
@@ -499,24 +585,20 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
     fig.update_layout(
         autosize=True,
         hovermode="x unified",
-        title=dict(
-            text="Terminal Price Distribution at Horizon",
-            y=0.96, x=0.0,
-        ),
         xaxis_title=f"Terminal Price ({currency})",
         yaxis_title="Simulation Frequency",
-        height=460,
+        height=410,
         bargap=0.05,
         legend=dict(
             orientation="h",
             yanchor="top",
-            y=-0.22,
+            y=-0.20,
             xanchor="center",
             x=0.5,
             itemclick="toggle",
             itemdoubleclick="toggleothers",
         ),
-        margin=dict(l=16, r=16, t=58, b=95),
+        margin=dict(l=8, r=8, t=16, b=88),
     )
     return apply_chart_theme(fig)
 
@@ -527,11 +609,11 @@ def build_terminal_histogram(hist_data: dict, sim_summary: dict, current_price: 
 def render_ai_report_section(bundle: dict):
     st.subheader("AI Executive Quantitative Risk Memo")
     st.caption(
-        "Generates an institutional risk analysis alongside a plain-English summary "
-        "for non-technical readers using Google Gemini."
+        "Turn complex simulation outputs and risk metrics into a clear risk brief "
+        "that highlights volatility, downside risk, and key insights."
     )
 
-    if st.button("Generate AI Quantitative Risk Report", type="secondary"):
+    if st.button("Generate AI Quantitative Risk Report", type="primary"):
         used = st.session_state.get("ai_calls", 0)
         if used >= 5:
             st.warning("Demo limit reached for this session (5 reports).")
@@ -760,27 +842,36 @@ if st.session_state.analysis_done and st.session_state.sim_data:
     chart_col1, chart_col2 = st.columns([3, 2])
 
     with chart_col1:
+        st.markdown(
+            f'<div class="chart-title">{bundle["ticker"]} — Monte Carlo GBM Price Cone '
+            f'<span class="chart-subtitle">({bundle["num_simulations"]:,} paths)</span></div>',
+            unsafe_allow_html=True,
+        )
         fan_fig = build_fan_chart(bundle["bands"], bundle["ticker"], cur, bundle["num_simulations"])
         st.plotly_chart(fan_fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     with chart_col2:
+        st.markdown(
+            '<div class="chart-title">Terminal Price Distribution</div>',
+            unsafe_allow_html=True,
+        )
         hist_fig = build_terminal_histogram(bundle["hist_data"], sim, spot, cur)
         st.plotly_chart(hist_fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     # --- Section C: Scenario & Tail-Risk Breakdown Tables ---
-    tab1, tab2 = st.tabs(["Monte Carlo Price Percentiles", "Daily Tail-Risk Matrix (VaR & CVaR)"])
+    tab1, tab2 = st.tabs(["Price Percentiles", "Tail Risk (VaR & CVaR)"])
 
     with tab1:
         perc_df = pd.DataFrame({
-            "Scenario Tier": [
-                "Bearish Tail (5th Percentile - P5)",
-                "Lower Quartile (25th Percentile - P25)",
-                "Median Trajectory (50th Percentile - P50)",
-                "Expected Mean Target",
-                "Upper Quartile (75th Percentile - P75)",
-                "Bullish Tail (95th Percentile - P95)"
+            "Scenario": [
+                "Bearish Tail (P5)",
+                "Lower Quartile (P25)",
+                "Median (P50)",
+                "Expected Mean",
+                "Upper Quartile (P75)",
+                "Bullish Tail (P95)"
             ],
-            f"Projected Price ({cur})": [
+            f"Target ({cur})": [
                 f"{sim['percentile_5']:.2f} {cur}",
                 f"{sim['percentile_25']:.2f} {cur}",
                 f"{sim['median_target']:.2f} {cur}",
@@ -788,7 +879,7 @@ if st.session_state.analysis_done and st.session_state.sim_data:
                 f"{sim['percentile_75']:.2f} {cur}",
                 f"{sim['percentile_95']:.2f} {cur}"
             ],
-            "Implied Return (%)": [
+            "Return (%)": [
                 f"{((sim['percentile_5'] - spot) / spot) * 100:+.2f}%",
                 f"{((sim['percentile_25'] - spot) / spot) * 100:+.2f}%",
                 f"{((sim['median_target'] - spot) / spot) * 100:+.2f}%",
@@ -801,21 +892,25 @@ if st.session_state.analysis_done and st.session_state.sim_data:
 
     with tab2:
         risk_df = pd.DataFrame({
-            "Confidence Level": ["95% Confidence (α = 0.05)", "99% Confidence (α = 0.01)"],
-            "Parametric VaR (Gaussian)": [
+            "Confidence": ["95% (α = 0.05)", "99% (α = 0.01)"],
+            "Param. VaR": [
                 f"-{risk['var_param_95']*100:.2f}%",
                 f"-{risk['var_param_99']*100:.2f}%"
             ],
-            "Historical VaR (Empirical)": [
+            "Hist. VaR": [
                 f"-{risk['var_hist_95']*100:.2f}%",
                 f"-{risk['var_hist_99']*100:.2f}%"
             ],
-            "Conditional VaR / Expected Shortfall (CVaR)": [
+            "CVaR (ES)": [
                 f"-{risk['cvar_95']*100:.2f}%",
                 f"-{risk['cvar_99']*100:.2f}%"
             ]
         })
         st.dataframe(risk_df, use_container_width=True, hide_index=True)
+        st.caption(
+            "Parametric (Gaussian) VaR vs. Historical (Empirical) daily VaR, "
+            "and Conditional VaR / Expected Shortfall (average loss on the worst 5% or 1% of trading days)."
+        )
 
     st.divider()
 
