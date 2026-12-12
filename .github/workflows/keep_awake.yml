@@ -2,13 +2,18 @@ name: Keep Streamlit App Awake
 
 on:
   schedule:
-    
-    - cron: '17 */3 * * *'
+    # Off-peak hourly schedule so GitHub cron skips don't exceed Streamlit's sleep window
+    - cron: '37 * * * *'
   workflow_dispatch:
+
+concurrency:
+  group: keep-streamlit-awake
+  cancel-in-progress: true
 
 jobs:
   wake-up:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -23,81 +28,117 @@ jobs:
       - name: Visit and Wake Up App
         run: |
           python - << 'EOF'
+          import re
           import sys
           import time
           from playwright.sync_api import sync_playwright
 
           URL = "https://stochastiqv1.streamlit.app"
+          WAKE_TEXT_RE = re.compile(r"get this app back up|wake.*app", re.I)
 
-          def is_app_loaded(page) -> bool:
-              # Streamlit Cloud uygulamayı genelde iframe içinde render eder
-              iframe = page.frame_locator("iframe[title='streamlitApp']")
-              try:
-                  if iframe.locator("[data-testid='stAppViewContainer'], [data-testid='stApp']").first.is_visible(timeout=2000):
-                      return True
-              except Exception:
-                  pass
-              # Direkt render edilen durumlar için fallback
-              try:
-                  if page.locator("[data-testid='stAppViewContainer'], [data-testid='stApp']").first.is_visible(timeout=1000):
-                      return True
-              except Exception:
-                  pass
-              return False
+          def find_wake_button(page):
+              # Check both top-level Streamlit Cloud shell and embedded iframe
+              for root in (page, page.frame_locator("iframe[title='streamlitApp']")):
+                  try:
+                      btn = root.get_by_role("button", name=WAKE_TEXT_RE).first
+                      if btn.is_visible(timeout=1500):
+                          return btn
+                  except Exception:
+                      pass
+              return None
 
+          def find_app_root(page):
+              # Verify actual StochastiQ UI rendered (not just an empty wrapper)
+              selectors = (
+                  "button:has-text('Run Quantitative Engine')",
+                  "text=How to Start",
+              )
+              for root in (page.frame_locator("iframe[title='streamlitApp']"), page):
+                  for sel in selectors:
+                      try:
+                          if root.locator(sel).first.is_visible(timeout=1500):
+                              return root
+                      except Exception:
+                          pass
+              return None
+
+          def trigger_live_activity(app_root, page):
+              # Trigger a harmless sidebar interaction so Streamlit logs real WebSocket activity
+              try:
+                  expander = app_root.locator("summary:has-text('Model Parameters')").first
+                  if expander.is_visible(timeout=2000):
+                      expander.click()
+                      page.wait_for_timeout(2500)
+                      expander.click()
+                      print("Triggered harmless UI interaction (Model Parameters).")
+              except Exception as exc:
+                  print(f"Note: Skipped optional UI interaction ({exc}).")
+              page.wait_for_timeout(10000)
+
+          started = time.monotonic()
           with sync_playwright() as p:
               browser = p.chromium.launch(headless=True)
               context = browser.new_context(
-                  user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                  viewport={"width": 1280, "height": 800},
+                  user_agent=(
+                      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                      "AppleWebKit/537.36 (KHTML, like Gecko) "
+                      "Chrome/124.0.0.0 Safari/537.36"
+                  ),
               )
               page = context.new_page()
 
               print(f"Visiting {URL}...")
-              page.goto(URL, wait_until="networkidle", timeout=60000)
+              page.goto(URL, wait_until="domcontentloaded", timeout=60000)
 
-              # En fazla 30 sn boyunca ya uyandırma butonunun ya da uygulamanın gelmesini bekle
-              wake_button = page.locator("button:has-text('get this app back up')")
               state = "unknown"
-              for _ in range(15):
-                  if wake_button.count() > 0 and wake_button.first.is_visible():
+              wake_btn = None
+              app_root = None
+
+              # Poll up to ~40s for either the sleeping wake button or real StochastiQ UI
+              for _ in range(20):
+                  wake_btn = find_wake_button(page)
+                  if wake_btn is not None:
                       state = "sleeping"
                       break
-                  if is_app_loaded(page):
+                  app_root = find_app_root(page)
+                  if app_root is not None:
                       state = "awake"
                       break
                   page.wait_for_timeout(2000)
 
               if state == "sleeping":
                   print("App is sleeping. Clicking wake-up button...")
-                  wake_button.first.click()
+                  wake_btn.click()
 
-                  # Uygulamanın gerçekten açılmasını bekle (en fazla 120 sn)
-                  woke_up = False
-                  for _ in range(40):
+                  # Wait up to 150s for full cold boot and actual StochastiQ UI render
+                  for _ in range(50):
                       page.wait_for_timeout(3000)
-                      if is_app_loaded(page):
-                          woke_up = True
+                      app_root = find_app_root(page)
+                      if app_root is not None:
                           break
 
-                  if not woke_up:
-                      print("ERROR: Clicked wake-up button, but app did not load in time.")
-                      print("Page title:", page.title())
+                  if app_root is None:
+                      print("ERROR: Clicked wake-up button, but StochastiQ UI did not load in time.")
+                      print("URL:", page.url)
+                      print("Title:", page.title())
                       browser.close()
                       sys.exit(1)
 
-                  print("App woken up and verified successfully!")
-                  page.wait_for_timeout(10000)
+                  print(f"App woken up and StochastiQ UI verified in {time.monotonic() - started:.1f}s!")
+                  trigger_live_activity(app_root, page)
 
               elif state == "awake":
-                  print("App is awake and Streamlit UI verified! Keeping session active...")
-                  page.wait_for_timeout(15000)
+                  print(f"App is awake and StochastiQ UI verified in {time.monotonic() - started:.1f}s!")
+                  trigger_live_activity(app_root, page)
 
               else:
-                  print("ERROR: Neither wake-up button nor Streamlit app appeared.")
+                  print("ERROR: Neither wake-up button nor StochastiQ UI appeared.")
                   print("URL:", page.url)
                   print("Title:", page.title())
                   browser.close()
                   sys.exit(1)
 
               browser.close()
+              print(f"Keep-awake check completed cleanly in {time.monotonic() - started:.1f}s.")
           EOF
