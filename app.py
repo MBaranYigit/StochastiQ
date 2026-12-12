@@ -20,7 +20,7 @@ st.set_page_config(
     page_title="StochastiQ | Quantitative Risk Engine",
     page_icon=":material/monitoring:",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 st.markdown(
@@ -249,6 +249,129 @@ st.markdown(
         color: #C89B54 !important;
         font-weight: 600 !important;
     }
+    /* One-Time Opening Brand Reveal (StochastiQ -> Stochastic Quant Engine -> StochastiQ) */
+    .brand-title {
+        font-family: 'Newsreader', Georgia, serif !important;
+        font-size: 2.55rem !important;
+        font-weight: 500 !important;
+        letter-spacing: -0.02em !important;
+        line-height: 1.24 !important;
+        color: #E6E8EC !important;
+        margin: 0 0 0.45rem 0 !important;
+        padding: 0.45rem 0 0 0 !important;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+    }
+    .bt-word {
+        display: inline-flex;
+        align-items: baseline;
+        white-space: nowrap;
+    }
+    .bt-q {
+        display: inline-block;
+        color: #C89B54;
+        font-weight: 600;
+        transform-origin: center 65%;
+    }
+    .bt-reveal {
+        display: inline-grid;
+        grid-template-columns: 0fr;
+        align-items: baseline;
+        vertical-align: baseline;
+    }
+    .bt-reveal-inner {
+        min-width: 0;
+        overflow: clip;
+        white-space: nowrap;
+        padding-bottom: 0.14em;
+        margin-bottom: -0.14em;
+    }
+    .bt-rest-reveal .bt-reveal-inner {
+        color: #C89B54;
+        font-weight: 500;
+    }
+    .brand-title--settled .bt-reveal {
+        display: none !important;
+    }
+    .brand-title--animate .bt-c-reveal {
+        animation: btCTrack 5.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    .brand-title--animate .bt-c-reveal .bt-reveal-inner {
+        opacity: 0;
+        animation: btCOpacity 5.8s ease forwards;
+    }
+    .brand-title--animate .bt-q {
+        animation: btQBreath 5.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    .brand-title--animate .bt-rest-reveal {
+        animation: btRestTrack 5.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    .brand-title--animate .bt-rest-reveal .bt-reveal-inner {
+        opacity: 0;
+        padding-right: 0.08em;
+        border-right: 2px solid transparent;
+        animation:
+            btRestOpacity 5.8s ease forwards,
+            btGoldCaret 5.8s ease forwards;
+    }
+    @keyframes btCTrack {
+        0%, 15% { grid-template-columns: 0fr; }
+        29%, 84% { grid-template-columns: 1fr; }
+        96%, 100% { grid-template-columns: 0fr; }
+    }
+    @keyframes btCOpacity {
+        0%, 16% { opacity: 0; }
+        25%, 84% { opacity: 1; }
+        93%, 100% { opacity: 0; }
+    }
+    @keyframes btRestTrack {
+        0%, 20% { grid-template-columns: 0fr; }
+        45%, 69% { grid-template-columns: 1fr; }
+        89%, 100% { grid-template-columns: 0fr; }
+    }
+    @keyframes btRestOpacity {
+        0%, 21% { opacity: 0; }
+        29%, 80% { opacity: 1; }
+        89%, 100% { opacity: 0; }
+    }
+    @keyframes btQBreath {
+        0%, 16% {
+            transform: scale(1);
+            color: #C89B54;
+        }
+        24% {
+            transform: scale(1.08);
+            color: #E5C282;
+        }
+        33%, 88% {
+            transform: scale(1);
+            color: #C89B54;
+        }
+        94% {
+            transform: scale(1.05);
+            color: #E0BC7A;
+        }
+        100% {
+            transform: scale(1);
+            color: #C89B54;
+        }
+    }
+    @keyframes btGoldCaret {
+        0%, 19% { border-right-color: rgba(200, 155, 84, 0); }
+        22%, 46% { border-right-color: rgba(200, 155, 84, 0.90); }
+        51%, 67% { border-right-color: rgba(200, 155, 84, 0); }
+        70%, 88% { border-right-color: rgba(200, 155, 84, 0.85); }
+        92%, 100% { border-right-color: rgba(200, 155, 84, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .brand-title--animate .bt-reveal {
+            display: none !important;
+        }
+        .brand-title--animate .bt-q {
+            animation: none !important;
+        }
+    }
     .editorial-header-rule {
         border: none;
         height: 1px;
@@ -313,6 +436,10 @@ st.markdown(
         h1 {
             font-size: 1.65rem !important;
             line-height: 1.2 !important;
+        }
+        .brand-title {
+            font-size: 1.72rem !important;
+            line-height: 1.22 !important;
         }
         h2, h3 {
             font-size: 1.28rem !important;
@@ -727,7 +854,18 @@ with st.sidebar:
 
 
 # 6. Main Header
-st.title("StochastiQ — Equity Risk & Simulation Engine")
+play_title_intro = not st.session_state.get("title_intro_played", False)
+st.session_state.title_intro_played = True
+title_state_class = "brand-title--animate" if play_title_intro else "brand-title--settled"
+st.markdown(
+    f'<h1 class="brand-title {title_state_class}" aria-label="StochastiQ">'
+    f'<span class="bt-word">Stochasti<span class="bt-reveal bt-c-reveal">'
+    f'<span class="bt-reveal-inner">c&nbsp;</span></span></span>'
+    f'<span class="bt-word"><span class="bt-q">Q</span><span class="bt-reveal bt-rest-reveal">'
+    f'<span class="bt-reveal-inner">uant Engine</span></span></span>'
+    f'</h1>',
+    unsafe_allow_html=True,
+)
 st.markdown('<hr class="editorial-header-rule">', unsafe_allow_html=True)
 st.markdown(
     "Interactive equity risk & simulation engine combining **vectorized Monte Carlo modeling**, "
@@ -765,9 +903,10 @@ if st.session_state.analysis_done and st.session_state.sim_data:
 
     if bundle.get("vol_model") == "ewma":
         st.info(
-            f"**EWMA Volatility Regime Active (RiskMetrics λ=0.94):** Recent market weighting adjusted "
-            f"base annualized volatility from **{bundle['vol_standard']*100:.2f}%** (2Y Equal-Weighted) "
-            f"to **{bundle['vol_ewma']*100:.2f}%** (EWMA)."
+            f"**Volatility Regime: EWMA (Recent-Weighted)**  \n"
+            f"**{bundle['vol_standard']*100:.2f}%** (2Y Avg) → **{bundle['vol_ewma']*100:.2f}%** (EWMA λ=0.94)  \n"
+            f"Recent market turbulence carries higher weight in current risk projections. "
+            f"Adjustable in Model Parameters."
         )
 
     if bundle["stress_mode"]:
